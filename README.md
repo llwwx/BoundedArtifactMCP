@@ -1,5 +1,7 @@
 # BoundedArtifactMCP
 
+[![CI](https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml)
+
 > Expose bounded artifact metadata and hash verification via MCP stdio.
 
 ![Actual verification receipt](assets/demo.svg)
