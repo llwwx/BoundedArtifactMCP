@@ -1,0 +1,8 @@
+{
+  "description": "Official MCP client connects to installed stdio executable",
+  "details": {
+    "tools": 2,
+    "hash_verify": true,
+    "traversal_rejected": true
+  }
+}
