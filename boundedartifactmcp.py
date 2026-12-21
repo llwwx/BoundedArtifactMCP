@@ -43,15 +43,23 @@ def _open_posix(root, parts):
 def _open_fallback(root, parts):
     # Windows has no equivalent stdlib descriptor-relative traversal.
     # Reject symlinks and all reparse points on this stable-filesystem path.
-    cur = root
-    for part in (None, *parts):
-        if part is not None:
-            cur /= part
-        attrs = cur.lstat()
+    def reject_alias(entry):
+        attrs = entry.lstat()
         if stat.S_ISLNK(attrs.st_mode) or getattr(attrs, "st_file_attributes", 0) & getattr(
             stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0
         ):
             raise ValueError("symlink or reparse point rejected")
+
+    # Compare canonical paths on both sides. Windows temporary directories
+    # may be spelled with a DOS 8.3 alias; Path.absolute() does not expand
+    # that alias while Path.resolve() does. Check the original root first
+    # so canonicalization cannot silently accept a reparse-point root.
+    reject_alias(root)
+    root = root.resolve(strict=True)
+    cur = root
+    for part in parts:
+        cur /= part
+        reject_alias(cur)
     if not cur.resolve(strict=True).is_relative_to(root):
         raise ValueError("outside root")
     # Check regular mode before open as well, to avoid ordinary devices.

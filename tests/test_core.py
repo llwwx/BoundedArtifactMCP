@@ -117,3 +117,41 @@ class TestMCP(unittest.TestCase):
             os.mkfifo(p / "pipe")
             with self.assertRaisesRegex(ValueError, "not regular"):
                 digest_file(p, "pipe")
+
+    def test_fallback_canonicalizes_root_and_file(self):
+        from unittest.mock import patch
+
+        from boundedartifactmcp import _open_fallback
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "sub").mkdir()
+            (root / "a").write_bytes(b"abc")
+            # Deterministically reproduce the lexical-vs-canonical mismatch
+            # with a noncanonical root on every OS. Windows short path aliases
+            # (e.g. RUNNER~1) produce the same mismatch.
+            alias = root / "sub" / ".."
+            with patch("boundedartifactmcp._secure_open", side_effect=_open_fallback):
+                self.assertEqual(digest_file(alias, "a")["bytes"], 3)
+
+    def test_fallback_still_rejects_root_and_child_symlinks(self):
+        from unittest.mock import patch
+
+        from boundedartifactmcp import _open_fallback
+
+        with tempfile.TemporaryDirectory() as d:
+            parent = Path(d)
+            root = parent / "root"
+            root.mkdir()
+            (root / "a").write_bytes(b"abc")
+            alias = parent / "root-alias"
+            try:
+                alias.symlink_to(root, target_is_directory=True)
+                (root / "link").symlink_to(root / "a")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            with patch("boundedartifactmcp._secure_open", side_effect=_open_fallback):
+                with self.assertRaisesRegex(ValueError, "symlink or reparse point"):
+                    digest_file(alias, "a")
+                with self.assertRaisesRegex(ValueError, "symlink or reparse point"):
+                    digest_file(root, "link")
