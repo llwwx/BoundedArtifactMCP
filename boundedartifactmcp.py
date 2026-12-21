@@ -1,38 +1,107 @@
 import argparse
 import hashlib
+import os
 import re
 import stat
 from pathlib import Path, PurePosixPath
 
 from mcp.server.fastmcp import FastMCP
 
+LIMIT = 8 * 1024 * 1024
 
-def digest_file(root, path):
+
+def _validate_path(path):
     if (
         not isinstance(path, str)
         or not path
         or "\\" in path
         or ":" in path
+        or "\0" in path
         or path.startswith("/")
         or any(x in ("", ".", "..") for x in path.split("/"))
     ):
         raise ValueError("relative path required")
-    root = Path(root).resolve(strict=True)
+    return PurePosixPath(path).parts
+
+
+def _open_posix(root, parts):
+    # Traverse relative to directory handles, not an already checked string path.
+    # O_NOFOLLOW on every segment closes the check/open symlink race; nonblocking
+    # avoids hanging if an attacker replaces a regular file with a FIFO.
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    fd = os.open(root, flags | os.O_DIRECTORY)
+    try:
+        for part in parts[:-1]:
+            next_fd = os.open(part, flags | os.O_DIRECTORY, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return os.open(parts[-1], flags | os.O_NONBLOCK, dir_fd=fd)
+    finally:
+        os.close(fd)
+
+
+def _open_fallback(root, parts):
+    # Windows has no equivalent stdlib descriptor-relative traversal.
+    # Reject symlinks and all reparse points on this stable-filesystem path.
     cur = root
-    for part in PurePosixPath(path).parts:
-        cur = cur / part
-        if cur.is_symlink():
-            raise ValueError("symlink rejected")
+    for part in (None, *parts):
+        if part is not None:
+            cur /= part
+        attrs = cur.lstat()
+        if stat.S_ISLNK(attrs.st_mode) or getattr(attrs, "st_file_attributes", 0) & getattr(
+            stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0
+        ):
+            raise ValueError("symlink or reparse point rejected")
     if not cur.resolve(strict=True).is_relative_to(root):
         raise ValueError("outside root")
-    s = cur.stat()
-    if not stat.S_ISREG(s.st_mode) or s.st_size > 8 * 1024 * 1024:
-        raise ValueError("not regular file or size limit")
-    with cur.open("rb") as f:
-        data = f.read(8 * 1024 * 1024 + 1)
-    if len(data) > 8 * 1024 * 1024:
-        raise ValueError("size limit")
-    return {"path": path, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    # Check regular mode before open as well, to avoid ordinary devices.
+    if not stat.S_ISREG(cur.stat().st_mode):
+        raise ValueError("not regular file")
+    return os.open(cur, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+
+
+def _secure_open(root, parts):
+    if (
+        os.open in os.supports_dir_fd
+        and hasattr(os, "O_NOFOLLOW")
+        and hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NONBLOCK")
+    ):
+        return _open_posix(root, parts)
+    return _open_fallback(root, parts)
+
+
+def _identity(st):
+    return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def digest_file(root, path):
+    parts = _validate_path(path)
+    try:
+        root = Path(root).absolute()
+        fd = _secure_open(root, parts)
+        try:
+            before = os.fstat(fd)
+            if not stat.S_ISREG(before.st_mode) or before.st_size > LIMIT:
+                raise ValueError("not regular file or size limit")
+            digest = hashlib.sha256()
+            count = 0
+            while count <= LIMIT:
+                data = os.read(fd, min(64 * 1024, LIMIT + 1 - count))
+                if not data:
+                    break
+                count += len(data)
+                digest.update(data)
+            if count > LIMIT:
+                raise ValueError("size limit")
+            if count != before.st_size or _identity(before) != _identity(os.fstat(fd)):
+                raise ValueError("artifact changed during hashing")
+        finally:
+            os.close(fd)
+    except OSError:
+        # Do not expose the server's absolute filesystem paths in tool responses.
+        raise ValueError("artifact unavailable or unsafe path") from None
+    return {"path": path, "bytes": count, "sha256": digest.hexdigest()}
 
 
 def server(root):

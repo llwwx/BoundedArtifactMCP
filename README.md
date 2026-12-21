@@ -18,11 +18,22 @@ python -m pip install .
 
 ## Use
 
-Run `boundedartifactmcp --root /path/to/dedicated/share`. Configure an MCP client with this command and root argument. It exposes artifact_digest(path) and verify_digest(path,expected_sha256); only regular files inside the configured directory are accepted.
+Run `boundedartifactmcp --root /path/to/dedicated/share`. Example MCP client configuration (replace the root and use the absolute executable path if not on the client's PATH):
+
+```json
+{
+  "mcpServers": {
+    "artifact-metadata": {
+      "command": "boundedartifactmcp",
+      "args": ["--root", "/path/to/dedicated/share"]
+    }
+  }
+}
+``` It exposes artifact_digest(path) and verify_digest(path,expected_sha256); only regular files inside the configured directory are accepted.
 
 ## Scope and limits
 
-Only expose a dedicated directory you authorize. No file content or write tools, maximum 8 MiB per file, reject symlink paths, traversal and device files. Assumes a trusted stable filesystem; not a security boundary against concurrent file substitution.
+Only expose a dedicated directory you authorize. No file content or write tools, maximum 8 MiB per file, reject symlink paths, traversal and device files. On supported POSIX systems, descriptor-relative traversal with no-follow flags protects against symlink substitution and file reads are bounded and checked for common concurrent edits. Windows uses a stable-filesystem fallback that rejects reparse points. On every platform, use a dedicated read-only share; root ancestry, hardlinks and hostile concurrent filesystem modifications are not a full sandbox boundary.
 
 ## Verification
 
