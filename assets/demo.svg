@@ -1,6 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 630"><rect width="1080" height="630" fill="#101827"/><rect width="1080" height="8" fill="#eabb82"/><text x="55" y="68" font-family="monospace" font-size="22" letter-spacing="3" fill="#eabb82">MCP / STDIO</text><text x="55" y="135" font-family="sans-serif" font-size="48" font-weight="700" fill="#eaf3ff">BoundedArtifactMCP</text><text x="55" y="182" font-family="sans-serif" font-size="21" fill="#b0c4d9">Real local verification receipt</text>
-<rect x="55" y="222" width="970" height="65" rx="9" fill="#1a2a40" stroke="#354b64"/><circle cx="86" cy="254" r="8" fill="#eabb82"/><text x="112" y="262" font-family="sans-serif" font-size="24" fill="#e7eef8">2 core tests</text>
-<rect x="55" y="305" width="970" height="65" rx="9" fill="#1a2a40" stroke="#354b64"/><circle cx="86" cy="337" r="8" fill="#eabb82"/><text x="112" y="345" font-family="sans-serif" font-size="24" fill="#e7eef8">Official SDK client</text>
-<rect x="55" y="388" width="970" height="65" rx="9" fill="#1a2a40" stroke="#354b64"/><circle cx="86" cy="420" r="8" fill="#eabb82"/><text x="112" y="428" font-family="sans-serif" font-size="24" fill="#e7eef8">Two tools discovered</text>
-<rect x="55" y="471" width="970" height="65" rx="9" fill="#1a2a40" stroke="#354b64"/><circle cx="86" cy="503" r="8" fill="#eabb82"/><text x="112" y="511" font-family="sans-serif" font-size="24" fill="#e7eef8">Traversal rejected</text>
-<text x="55" y="602" font-family="monospace" font-size="18" fill="#8ba6be">Linux CPU • synthetic fixtures • hosted CI not triggered</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="364" viewBox="0 0 960 364" role="img" aria-labelledby="title desc">
+<title id="title">BoundedArtifactMCP · Terminal</title>
+<desc id="desc">python tools/check_release.py · 0 / boundedartifactmcp --root examples --digest ../outside · 2</desc>
+<defs><linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101e35"/><stop offset="1" stop-color="#080f1e"/></linearGradient><radialGradient id="a"><stop stop-color="#7ad7ee" stop-opacity=".11"/><stop offset="1" stop-color="#7ad7ee" stop-opacity="0"/></radialGradient></defs>
+<rect x="0" y="0" width="960" height="364" rx="18" fill="url(#base)" stroke="none"/>
+<rect x="330" y="0" width="630" height="364" rx="18" fill="url(#a)" stroke="none"/>
+<g xml:space="preserve">
+<rect x="19" y="18" width="922" height="328" rx="13" fill="#080f1b" stroke="#28425e"/>
+<circle cx="44" cy="42" r="5" fill="#ee9577"/>
+<circle cx="63" cy="42" r="5" fill="#eabe71"/>
+<circle cx="82" cy="42" r="5" fill="#6dc8b6"/>
+<text x="106" y="48" text-anchor="start" fill="#edf6ff" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif" font-size="16" font-weight="620">BoundedArtifactMCP</text>
+<text x="912" y="48" text-anchor="end" fill="#adc0d5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif" font-size="15" font-weight="600">Local example  /  CLI</text>
+<path d="M20 66h920" fill="none" stroke="#28425e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="43" y="99" text-anchor="start" fill="#7ad7ee" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="700">$</text>
+<text x="67" y="99" text-anchor="start" fill="#edf6ff" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="600">python tools/check_release.py</text>
+<text x="67" y="135" text-anchor="start" fill="#68e9c0" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="17" font-weight="550">Installed MCP stdio server: digest and traversal checks passed</text>
+<text x="67" y="169" text-anchor="start" fill="#adc0d5" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="14" font-weight="520">exit code 0</text>
+<text x="911" y="169" text-anchor="end" fill="#adc0d5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif" font-size="16" font-weight="540">Authorized read</text>
+<path d="M42 194h869" fill="none" stroke="#28425e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="43" y="229" text-anchor="start" fill="#7ad7ee" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="700">$</text>
+<text x="67" y="229" text-anchor="start" fill="#edf6ff" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="600">boundedartifactmcp --root examples --digest ../outside</text>
+<text x="67" y="265" text-anchor="start" fill="#ffae86" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="17" font-weight="550">input error: relative path required</text>
+<text x="67" y="299" text-anchor="start" fill="#adc0d5" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="14" font-weight="520">exit code 2</text>
+<text x="911" y="299" text-anchor="end" fill="#adc0d5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif" font-size="16" font-weight="540">Path rejected</text>
+</g>
+</svg>

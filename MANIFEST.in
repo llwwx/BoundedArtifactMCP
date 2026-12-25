@@ -2,3 +2,5 @@ include README.md README.zh-CN.md LICENSE CHANGELOG.md CONTRIBUTING.md
 recursive-include assets *
 recursive-include tests *.py
 recursive-include examples *
+recursive-include tools *.py
+global-exclude *.pyc

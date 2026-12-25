@@ -1,49 +1,58 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="BoundedArtifactMCP · Local artifacts  /  MCP stdio" width="960">
+</p>
+
 <h1 align="center">BoundedArtifactMCP</h1>
 
-<p align="center"><strong>Give agents artifact fingerprints—not arbitrary file access.</strong></p>
+<p align="center"><strong>Check the bytes behind an artifact receipt.</strong></p>
 
-<p align="center">
-  <a href="https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB">
-  <a href="LICENSE"><img alt="License: 0BSD" src="https://img.shields.io/badge/License-0BSD-27A07D"></a>
-</p>
+<p align="center"><img src="assets/badges.svg" alt="Python 3.11+ · Dependencies 1 · Version 0.1.0 · Ruff 0.17.8 · License 0BSD" width="627"></p>
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="examples/">Examples</a> · <a href="tests/">Tests</a></p>
 
-<p align="center"><img src="assets/demo.svg" alt="Actual local verification results" width="850"></p>
+[Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
 
-## Install
+## Why BoundedArtifactMCP?
 
-Requires Python 3.11+. Install from source:
+An agent needs to confirm that `a.txt` contains the expected three bytes. A client can ask for its digest or supply a reference digest and receive a match flag. The response omits the file contents.
 
-```bash
-git clone https://github.com/llwwx/BoundedArtifactMCP.git
-cd BoundedArtifactMCP
-python -m pip install .
-```
+- A repeated filename hides a changed artifact.
+- A workflow shares the contents of a private export when only a digest was needed.
+- A malformed relative path points outside the designated share.
 
-## What it does
-
-An AI agent often only needs to know whether a generated artifact matches a reference digest. Giving it arbitrary file-reading tools exposes more than necessary. BoundedArtifactMCP exposes two narrowly scoped tools through the Model Context Protocol (MCP).
-
-| Tool | Input | Output |
-| --- | --- | --- |
-| `artifact_digest` | Relative path | Path, byte count and SHA-256 |
-| `verify_digest` | Relative path and expected SHA-256 | The same metadata and a Boolean `matches` |
-
-No file contents are returned. There are no write tools, and files larger than 8 MiB are rejected.
+![One directory, two path decisions](assets/concept.svg)
 
 ## Quick start
 
-Start the server on an explicitly authorized, dedicated folder:
+From the repository root, use Python 3.11+ · `mcp>=1.20,<2`.
+
+The second call in the demonstration intentionally goes outside the share and exits `2`. The SDK test uses an isolated directory containing the same bytes.
 
 ```bash
-boundedartifactmcp --root /path/to/share
+python -m pip install .
+boundedartifactmcp --root examples --digest a.txt
+python tools/check_release.py
 ```
 
-The server speaks **MCP stdio**; it waits for an MCP client rather than serving a web UI or opening a network port. Use Ctrl+C to stop a manually launched process.
+![Recorded CLI output and exit codes for BoundedArtifactMCP](assets/demo.svg)
 
-Add an entry like this to a compatible client's MCP configuration, replacing the directory with its absolute path:
+See the [integration receipt](examples/integration-receipt.json) for the original example.
+
+## Integration
+
+`digest_file` streams one regular file in blocks of at most 64 KiB. It compares the descriptor metadata before and after hashing. `artifact_digest` returns path, bytes and SHA-256. `verify_digest` adds a Boolean `matches` for a supplied digest.
+
+```python
+from boundedartifactmcp import digest_file
+from hashlib import sha256
+
+result = digest_file("examples", "a.txt")
+assert result["bytes"] == 3
+assert result["sha256"] == sha256(b"abc").hexdigest()
+```
+
+### MCP client
+Install the command first. Replace the path below with an authorized directory. Use the full executable path if the client has a different PATH. Escape backslashes on Windows.
 
 ```json
 {
@@ -56,17 +65,23 @@ Add an entry like this to a compatible client's MCP configuration, replacing the
 }
 ```
 
-If your client cannot find the executable, specify its full path (including `.exe` on Windows if needed). Escape Windows backslashes in JSON.
+Call `artifact_digest` with `{"path":"a.txt"}` or add `expected_sha256` to call `verify_digest`. To start the server directly, use `python boundedartifactmcp.py --root examples`. It waits for an MCP client. Use Ctrl+C to stop it.
 
-### Call a tool
+After installation, add this step to your workflow.
 
-Create a file named `a.txt` containing exactly the three bytes `abc` (no trailing newline) inside the authorized folder. Call `artifact_digest` with:
-
-```json
-{"path": "a.txt"}
+```yaml
+- name: Verify the installed MCP server
+  run: python tools/check_release.py
 ```
 
-Actual digest for these bytes:
+## Data contract
+
+| Field | Contract |
+|---|---|
+| `--root` | Authorize a dedicated read-only folder with trusted ancestry. Use an absolute path in the client. |
+| `path` | POSIX-style relative file path below the root. Empty components, backslashes, colons, dots and parent segments are rejected. |
+| `expected_sha256` | Exactly 64 hex digits in either case. A valid unequal digest returns `matches: false`. |
+| `bytes, sha256` | At most 8 MiB per regular file. An unavailable or unsafe file yields a tool error. |
 
 ```json
 {
@@ -76,27 +91,42 @@ Actual digest for these bytes:
 }
 ```
 
-Call `verify_digest` with that path and hash as `expected_sha256` to obtain `"matches": true`. A mismatched hash returns false, while an invalid path or unavailable file produces a tool error.
+## CLI reference
 
-For an automated end-to-end example, run `python tools/check_release.py` after source installation. It connects to the installed executable using the actual MCP SDK from a temporary directory and verifies both permitted hashing and rejected traversal. See the [integration receipt](examples/integration-receipt.json).
+| Argument | Behavior |
+|---|---|
+| `--root DIR` | Required. With no other options the process serves MCP over stdio until the client disconnects. |
+| `--digest PATH` | One-shot local check returning JSON for a relative artifact path. |
+| `--version` | Show the release version. |
+| `-h, --help` | List options and usage. |
 
-## Path and resource boundaries
+| Exit | Meaning |
+|---|---|
+| `0` | Digest returned, or normal server shutdown. |
+| `2` | Bad arguments, unavailable artifact or invalid root for a CLI call. MCP tool errors travel in the protocol. |
 
-- Only relative POSIX-style paths inside the configured root are accepted; absolute paths, traversal components and malformed paths are rejected.
-- Regular files only, at most 8 MiB per request. The streaming hash is checked for common concurrent modifications.
-- On supported POSIX platforms, descriptor-relative traversal and no-follow flags resist symlink substitution. On Windows, a stable-filesystem fallback rejects symlinks and reparse points.
-- Verification errors do not expose the absolute server root.
+## Scope and limits
 
-Use a dedicated read-only share whose ancestry you trust. This is **not a general filesystem sandbox** against hostile concurrent filesystem changes, hardlinks or maliciously configured root directories. Do not point it at your home directory or a private credentials store. SHA-256 equality proves matching bytes, not document authenticity or the truth of a claim.
+On supported POSIX systems, traversal uses directory descriptors and no-follow flags. Windows rejects symlinks and reparse points and requires a stable filesystem. Use a dedicated share, away from home folders and secrets. Hard links and hostile concurrent changes require stronger isolation. A matching digest alone cannot authenticate a publisher.
 
 ## Development and verification
 
+Use a fresh environment and a clean `dist/` directory. [CI](.github/workflows/ci.yml) covers Python 3.11 and 3.12 on Linux, Windows and macOS.
+
 ```bash
-python -m unittest discover -s tests -v
-python -m pip install build
+python -m pip install build "ruff==0.17.8"
+ruff check .
+ruff format --check .
 python -m build
+python -m pip install dist/*.whl
+python -m unittest discover -s tests -v
+python tools/check_release.py
 ```
 
-[GitHub Actions](https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml) checks builds and tests on Linux, Windows, and macOS. See [Contributing](CONTRIBUTING.md), [Changelog](CHANGELOG.md), and the [0BSD license](LICENSE).
+The wheel wildcard above uses Bash. In PowerShell pass the full path to the built wheel.
 
-Issues with reproducible counterexamples are welcome; please do not share private datasets, keys, or sensitive artifacts.
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [GitHub Actions](https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml)
+
+## License
+
+[0BSD](LICENSE)

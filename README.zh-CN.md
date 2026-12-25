@@ -1,49 +1,58 @@
+<p align="center">
+  <img src="assets/banner.zh-CN.svg" alt="BoundedArtifactMCP · 本地制品  /  MCP 标准输入输出" width="960">
+</p>
+
 <h1 align="center">BoundedArtifactMCP</h1>
 
-<p align="center"><strong>只向智能体提供工件摘要，而非任意文件读取权限。</strong></p>
+<p align="center"><strong>用文件摘要核对制品记录。</strong></p>
 
-<p align="center">
-  <a href="https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB">
-  <a href="LICENSE"><img alt="License: 0BSD" src="https://img.shields.io/badge/License-0BSD-27A07D"></a>
-</p>
+<p align="center"><img src="assets/badges.zh-CN.svg" alt="Python 3.11+ · 运行依赖 1 · 版本 0.1.0 · Ruff 0.17.8 · 许可 0BSD" width="535"></p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong> · <a href="examples/">示例</a> · <a href="tests/">测试</a></p>
 
-<p align="center"><img src="assets/demo.svg" alt="真实本地验证结果" width="850"></p>
+[快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
 
-## 安装
+## 为什么使用 BoundedArtifactMCP
 
-需要 Python 3.11+；从源码安装：
+智能体需要确认 `a.txt` 的三个字节是否与预期一致。客户端可以请求摘要，也可以提供预期摘要并取得比对结果。响应里不包含文件内容。
 
-```bash
-git clone https://github.com/llwwx/BoundedArtifactMCP.git
-cd BoundedArtifactMCP
-python -m pip install .
-```
+- 同名文件被替换，单看文件名无法察觉。
+- 工作流只需要摘要，却把整个私有导出文件发给了客户端。
+- 相对路径写错，指向了授权共享目录之外。
 
-## 功能定位
-
-当智能体只需要确认生成工件是否与参考摘要一致时，开放任意文件读取能力是不必要的风险。BoundedArtifactMCP 通过模型上下文协议（MCP）提供两个范围明确的工具。
-
-| 工具 | 输入 | 输出 |
-| --- | --- | --- |
-| `artifact_digest` | 相对路径 | 路径、字节数、SHA-256 摘要 |
-| `verify_digest` | 相对路径与预期 SHA-256 | 同样的元数据及布尔值 `matches` |
-
-不返回文件内容，不提供写入工具；拒绝超过 8 MiB 的文件。
+![同一授权目录下的两种路径判定](assets/concept.zh-CN.svg)
 
 ## 快速开始
 
-启动服务，授权范围限定到独立共享目录：
+在仓库根目录运行，使用 Python 3.11+ · `mcp>=1.20,<2`。
+
+图中的第二个调用故意使用越界路径，预期退出码为 `2`。SDK 测试会在独立目录中写入相同的字节。
 
 ```bash
-boundedartifactmcp --root /path/to/share
+python -m pip install .
+boundedartifactmcp --root examples --digest a.txt
+python tools/check_release.py
 ```
 
-这是 **MCP stdio** 服务，通过标准输入输出与客户端通信；它不会开启网络端口或网页。手动运行时可用 Ctrl+C 停止。
+![实测命令行输出与退出码 · BoundedArtifactMCP](assets/demo.zh-CN.svg)
 
-在兼容的 MCP 客户端中配置以下条目，将路径替换为实际授权目录的绝对路径：
+原始示例见[集成记录](examples/integration-receipt.json)。
+
+## 集成方式
+
+`digest_file` 每次最多读取 64 KiB，计算摘要前后都会核对文件描述符对应的元数据。`artifact_digest` 返回相对路径、字节数和 SHA-256。`verify_digest` 另返回布尔值 `matches`。
+
+```python
+from boundedartifactmcp import digest_file
+from hashlib import sha256
+
+result = digest_file("examples", "a.txt")
+assert result["bytes"] == 3
+assert result["sha256"] == sha256(b"abc").hexdigest()
+```
+
+### MCP 客户端
+先安装命令，把以下路径替换为已授权的目录。若客户端的 PATH 不同，可使用可执行文件完整路径。Windows 路径中的反斜杠需要转义。
 
 ```json
 {
@@ -56,17 +65,23 @@ boundedartifactmcp --root /path/to/share
 }
 ```
 
-若客户端无法找到命令，填写可执行文件的绝对路径（Windows 必要时包含 `.exe`），JSON 中的反斜杠需要转义。
+以 `{"path":"a.txt"}` 调用 `artifact_digest`，或增加 `expected_sha256` 调用 `verify_digest`。也可用 `python boundedartifactmcp.py --root examples` 直接启动服务。进程会等待 MCP 客户端连接，按 Ctrl+C 停止。
 
-### 调用示例
+安装完成后，可在工作流中加入这一步。
 
-在授权目录创建文件 `a.txt`，内容恰好为三个字节 `abc`，末尾不加换行。调用 `artifact_digest`，输入：
-
-```json
-{"path": "a.txt"}
+```yaml
+- name: Verify the installed MCP server
+  run: python tools/check_release.py
 ```
 
-实际摘要结果：
+## 输入与输出
+
+| 字段 | 约束与含义 |
+|---|---|
+| `--root` | 仅指定专用只读目录，并确认上级路径可信。客户端中请使用绝对路径。 |
+| `path` | 根目录下的 POSIX 风格相对文件路径。拒绝空段、反斜杠、冒号、单点及上级目录段。 |
+| `expected_sha256` | 必须是 64 位十六进制字符串，大小写均可。格式正确但不同会返回 `matches: false`。 |
+| `bytes, sha256` | 常规文件最多 8 MiB。文件不可用或路径不安全时返回工具错误。 |
 
 ```json
 {
@@ -76,27 +91,42 @@ boundedartifactmcp --root /path/to/share
 }
 ```
 
-再把该路径和摘要（作为 `expected_sha256`）传给 `verify_digest`，会返回 `"matches": true`。摘要不同则返回 false；路径或文件无效则返回工具错误。
+## 命令行参考
 
-源码安装后可运行 `python tools/check_release.py` 进行端到端验证：真实 MCP SDK 从临时目录连接已安装的服务，核对摘要正确性与越界路径拒绝行为。参见[实际集成记录](examples/integration-receipt.json)。
+| 参数 | 作用 |
+|---|---|
+| `--root DIR` | 必选。单独提供时启动 MCP 标准输入输出服务，直到客户端断开。 |
+| `--digest PATH` | 一次性检查相对路径，输出 JSON。 |
+| `--version` | 显示版本号。 |
+| `-h, --help` | 查看参数和用法。 |
 
-## 安全设计与适用边界
+| 退出码 | 含义 |
+|---|---|
+| `0` | 已返回摘要或服务正常结束。 |
+| `2` | 命令参数无效、制品不可用或根目录有误。MCP 工具错误通过协议返回。 |
 
-- 仅接受授权根目录下的 POSIX 风格相对路径；拒绝绝对路径、路径穿越和非法路径。
-- 仅支持普通文件，每次最多处理 8 MiB；流式计算摘要，并检测常见的读取期间文件变化。
-- 在支持相关接口的 POSIX 平台上，采用基于目录文件描述符的路径解析及 no-follow 标志；Windows 采用稳定文件系统下的回退方案，拒绝符号链接和重解析点。
-- 工具错误信息不包含服务端绝对根路径。
+## 适用范围与限制
 
-应使用专用的、来源可信的只读共享目录。工具**不是完整文件系统沙箱**，不能保证应对恶意的并发路径替换、硬链接或错误配置的根目录。不要将个人主目录、密钥目录直接共享。SHA-256 相等意味着字节一致，不代表文档来源可信或其中的陈述真实。
+支持的 POSIX 系统使用目录描述符并禁止跟随链接。Windows 拒绝符号链接和重解析点，需要稳定的文件系统。应使用专用共享目录，避开主目录和密钥。硬链接和恶意并发改动需要更强的隔离。摘要相同无法单独证明发布者身份。
 
 ## 开发与验证
 
+请在独立环境中运行，并确保 `dist/` 为空。[CI](.github/workflows/ci.yml) 覆盖 Linux、Windows 和 macOS 上的 Python 3.11、3.12。
+
 ```bash
-python -m unittest discover -s tests -v
-python -m pip install build
+python -m pip install build "ruff==0.17.8"
+ruff check .
+ruff format --check .
 python -m build
+python -m pip install dist/*.whl
+python -m unittest discover -s tests -v
+python tools/check_release.py
 ```
 
-[GitHub Actions](https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml) 验证 Linux、Windows、macOS 上的构建与测试。查看[贡献指南](CONTRIBUTING.md)、[更新记录](CHANGELOG.md)及[开源许可证](LICENSE)。
+上面的 wheel 通配符适用于 Bash。在 PowerShell 中请填写生成的 wheel 文件完整路径。
 
-欢迎提交可独立复现的缺陷与最小测试样例；请勿附带私有数据、密钥或敏感工件。
+[贡献说明](CONTRIBUTING.md) · [变更记录](CHANGELOG.md) · [GitHub Actions](https://github.com/llwwx/BoundedArtifactMCP/actions/workflows/ci.yml)
+
+## 许可证
+
+[0BSD](LICENSE)

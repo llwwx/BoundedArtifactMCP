@@ -113,7 +113,13 @@ def digest_file(root, path):
 
 
 def server(root):
-    root = Path(root).resolve(strict=True)
+    root = Path(root).absolute()
+    attrs = root.lstat()
+    if stat.S_ISLNK(attrs.st_mode) or getattr(attrs, "st_file_attributes", 0) & getattr(
+        stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0
+    ):
+        raise ValueError("symlink or reparse point root rejected")
+    root = root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("root directory required")
     m = FastMCP("BoundedArtifactMCP")
@@ -136,11 +142,32 @@ def server(root):
 
 
 def main(argv=None):
-    a = argparse.ArgumentParser()
+    a = argparse.ArgumentParser(
+        description="Expose bounded artifact metadata and hash verification via MCP stdio."
+    )
+    a.add_argument("--version", action="version", version="boundedartifactmcp 0.1.0")
     a.add_argument("--root", type=Path, required=True)
+    a.add_argument(
+        "--digest",
+        metavar="PATH",
+        help="Print one artifact digest as JSON instead of starting the server",
+    )
     ns = a.parse_args(argv)
-    server(ns.root).run(transport="stdio")
+    try:
+        if ns.digest is not None:
+            import json
+
+            print(json.dumps(digest_file(ns.root, ns.digest), indent=2))
+        else:
+            server(ns.root).run(transport="stdio")
+    except (ValueError, OSError) as exc:
+        import sys
+
+        message = "root unavailable" if isinstance(exc, OSError) else str(exc)
+        print("input error:", message, file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
