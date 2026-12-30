@@ -1,18 +1,14 @@
-<p align="center">
-  <img src="assets/banner.zh-CN.svg" alt="BoundedArtifactMCP · 本地制品  /  MCP 标准输入输出" width="960">
-</p>
-
 <h1 align="center">BoundedArtifactMCP</h1>
-
-<p align="center"><strong>用文件摘要核对制品记录。</strong></p>
-
-<p align="center"><img src="assets/badges.zh-CN.svg" alt="Python 3.11+ · 运行依赖 1 · 版本 0.1.0 · Ruff 0.17.8 · 许可 0BSD" width="535"></p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong> · <a href="examples/">示例</a> · <a href="tests/">测试</a></p>
 
-[快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
+<p align="center"><img src="assets/banner.zh-CN.svg" alt="examples 内 a.txt 的三个字节 abc 与清单一致。" width="960"></p>
 
-**一分钟核对交付清单，需安装 MCP SDK** · 使用[本地清单](examples/manifest.json)核验 `examples/a.txt` 中的三个字节 `abc`。
+<p align="center"><strong>限定可读目录，按可信清单核对交付文件。</strong></p>
+
+<p align="center"><img src="assets/badges.zh-CN.svg" alt="Python 3.11+ · 运行依赖 1 · 版本 0.1.0 · Ruff 0.17.8 · 许可 0BSD" width="531"></p>
+
+**一分钟核对交付清单** · 安装 MCP SDK 后，将可读目录设为 `examples`。用[本地清单](examples/manifest.json)核验 `examples/a.txt` 中的三个字节 `abc`。
 
 ```bash
 python boundedartifactmcp.py --root examples --verify-manifest examples/manifest.json
@@ -24,6 +20,8 @@ python boundedartifactmcp.py --root examples --verify-manifest examples/manifest
 
 每次检查 1 至 16 个普通文件，每个文件不超过 8 MiB。预期摘要应来自可信来源。
 
+[快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
+
 ## 为什么使用 BoundedArtifactMCP
 
 智能体需要确认 `a.txt` 的三个字节是否与预期一致。客户端可以请求摘要，也可以提供预期摘要并取得比对结果。响应里不包含文件内容。
@@ -32,7 +30,7 @@ python boundedartifactmcp.py --root examples --verify-manifest examples/manifest
 - 工作流只需要摘要，却把整个私有导出文件发给了客户端。
 - 相对路径写错，指向了授权共享目录之外。
 
-![同一授权目录下的两种路径判定](assets/concept.zh-CN.svg)
+![服务按大小和 SHA-256 核对 a.txt，读取前拒绝路径 ../outside。](assets/concept.zh-CN.svg)
 
 ## 快速开始
 
@@ -46,7 +44,7 @@ boundedartifactmcp --root examples --digest a.txt
 python tools/check_release.py
 ```
 
-![实测命令行输出与退出码 · BoundedArtifactMCP](assets/demo.zh-CN.svg)
+![清单比对通过，父目录路径被拒，已安装的 stdio 服务通过自检。](assets/demo.zh-CN.svg)
 
 原始示例见[集成记录](examples/integration-receipt.json)。
 

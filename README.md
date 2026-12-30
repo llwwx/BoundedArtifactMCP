@@ -1,18 +1,14 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="BoundedArtifactMCP · Local artifacts  /  MCP stdio" width="960">
-</p>
-
 <h1 align="center">BoundedArtifactMCP</h1>
-
-<p align="center"><strong>Check the bytes behind an artifact receipt.</strong></p>
-
-<p align="center"><img src="assets/badges.svg" alt="Python 3.11+ · Dependencies 1 · Version 0.1.0 · Ruff 0.17.8 · License 0BSD" width="627"></p>
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="examples/">Examples</a> · <a href="tests/">Tests</a></p>
 
-[Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
+<p align="center"><img src="assets/banner.svg" alt="The three bytes abc in a.txt match the manifest inside examples." width="960"></p>
 
-**One-minute receipt check** · With the MCP SDK installed, verify the three bytes `abc` in `examples/a.txt` against a [local manifest](examples/manifest.json).
+<p align="center"><strong>Check an artifact against a trusted manifest without exposing the rest of the filesystem.</strong></p>
+
+<p align="center"><img src="assets/badges.svg" alt="Python 3.11+ · Dependencies 1 · Version 0.1.0 · Ruff 0.17.8 · License 0BSD" width="635"></p>
+
+**One-minute receipt check** · Install the MCP SDK and point the CLI at `examples`. Verify the three bytes `abc` in `examples/a.txt` against the [local manifest](examples/manifest.json).
 
 ```bash
 python boundedartifactmcp.py --root examples --verify-manifest examples/manifest.json
@@ -24,6 +20,8 @@ python boundedartifactmcp.py --root examples --verify-manifest examples/manifest
 
 Each request checks 1–16 regular files of at most 8 MiB each. A digest is useful only when the expected receipt comes from a trusted source.
 
+[Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
+
 ## Why BoundedArtifactMCP?
 
 An agent needs to confirm that `a.txt` contains the expected three bytes. A client can ask for its digest or supply a reference digest and receive a match flag. The response omits the file contents.
@@ -32,7 +30,7 @@ An agent needs to confirm that `a.txt` contains the expected three bytes. A clie
 - A workflow shares the contents of a private export when only a digest was needed.
 - A malformed relative path points outside the designated share.
 
-![One directory, two path decisions](assets/concept.svg)
+![The server compares a.txt by size and SHA-256, while ../outside is rejected before reading.](assets/concept.svg)
 
 ## Quick start
 
@@ -46,7 +44,7 @@ boundedartifactmcp --root examples --digest a.txt
 python tools/check_release.py
 ```
 
-![Recorded CLI output and exit codes for BoundedArtifactMCP](assets/demo.svg)
+![The manifest matches, a parent path fails and the installed stdio server passes its checks.](assets/demo.svg)
 
 See the [integration receipt](examples/integration-receipt.json) for the original example.
 
