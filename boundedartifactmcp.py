@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import json
 import os
 import re
 import stat
@@ -112,7 +113,53 @@ def digest_file(root, path):
     return {"path": path, "bytes": count, "sha256": digest.hexdigest()}
 
 
-def server(root):
+def verify_manifest(root, entries):
+    """Check an ordered list of digest receipts without returning file contents."""
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 16:
+        raise ValueError("manifest must contain 1..16 entries")
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {"path", "bytes", "sha256"}:
+            raise ValueError("each entry requires path, bytes and sha256")
+        path = entry["path"]
+        _validate_path(path)
+        if path in seen:
+            raise ValueError("duplicate artifact path")
+        seen.add(path)
+        if type(entry["bytes"]) is not int or not 0 <= entry["bytes"] <= LIMIT:
+            raise ValueError("invalid byte count")
+        if not isinstance(entry["sha256"], str) or not re.fullmatch(
+            "[0-9a-fA-F]{64}", entry["sha256"]
+        ):
+            raise ValueError("digest must be 64 hex digits")
+    mismatches = []
+    for entry in entries:
+        actual = digest_file(root, entry["path"])
+        size = entry["bytes"] == actual["bytes"]
+        digest = entry["sha256"].lower() == actual["sha256"]
+        if not (size and digest):
+            mismatches.append({"path": entry["path"], "bytes_match": size, "sha256_match": digest})
+    return {"checked": len(entries), "matches": not mismatches, "mismatches": mismatches}
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate manifest field")
+        result[key] = value
+    return result
+
+
+def _load_manifest(path):
+    with path.open("rb") as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("manifest exceeds 64 KiB")
+    return json.loads(raw.decode("utf8"), object_pairs_hook=_unique)
+
+
+def server(root, *, enable_manifest=False):
     root = Path(root).absolute()
     attrs = root.lstat()
     if stat.S_ISLNK(attrs.st_mode) or getattr(attrs, "st_file_attributes", 0) & getattr(
@@ -138,6 +185,13 @@ def server(root):
         result["matches"] = result["sha256"] == expected_sha256.lower()
         return result
 
+    if enable_manifest:
+
+        @m.tool(name="verify_manifest")
+        def verify_entries(entries: list[dict]) -> dict:
+            """Check 1..16 path, bytes and sha256 receipts inside the authorized root."""
+            return verify_manifest(root, entries)
+
     return m
 
 
@@ -147,7 +201,19 @@ def main(argv=None):
     )
     a.add_argument("--version", action="version", version="boundedartifactmcp 0.1.0")
     a.add_argument("--root", type=Path, required=True)
-    a.add_argument(
+    mode = a.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--verify-manifest",
+        type=Path,
+        metavar="JSON",
+        help="Verify 1..16 expected receipts from a local JSON file",
+    )
+    mode.add_argument(
+        "--enable-manifest",
+        action="store_true",
+        help="Add the verify_manifest tool to the stdio server",
+    )
+    mode.add_argument(
         "--digest",
         metavar="PATH",
         help="Print one artifact digest as JSON instead of starting the server",
@@ -155,12 +221,14 @@ def main(argv=None):
     ns = a.parse_args(argv)
     try:
         if ns.digest is not None:
-            import json
-
             print(json.dumps(digest_file(ns.root, ns.digest), indent=2))
+        elif ns.verify_manifest is not None:
+            result = verify_manifest(ns.root, _load_manifest(ns.verify_manifest))
+            print(json.dumps(result))
+            return int(not result["matches"])
         else:
-            server(ns.root).run(transport="stdio")
-    except (ValueError, OSError) as exc:
+            server(ns.root, enable_manifest=ns.enable_manifest).run(transport="stdio")
+    except (ValueError, OSError, RecursionError) as exc:
         import sys
 
         message = "root unavailable" if isinstance(exc, OSError) else str(exc)

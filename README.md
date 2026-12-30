@@ -12,6 +12,18 @@
 
 [Quick start](#quick-start) · [Integration](#integration) · [Data contract](#data-contract) · [CLI reference](#cli-reference) · [Scope and limits](#scope-and-limits) · [Development and verification](#development-and-verification)
 
+**One-minute receipt check** · With the MCP SDK installed, verify the three bytes `abc` in `examples/a.txt` against a [local manifest](examples/manifest.json).
+
+```bash
+python boundedartifactmcp.py --root examples --verify-manifest examples/manifest.json
+```
+
+```text
+{"checked": 1, "matches": true, "mismatches": []}
+```
+
+Each request checks 1–16 regular files of at most 8 MiB each. A digest is useful only when the expected receipt comes from a trusted source.
+
 ## Why BoundedArtifactMCP?
 
 An agent needs to confirm that `a.txt` contains the expected three bytes. A client can ask for its digest or supply a reference digest and receive a match flag. The response omits the file contents.
@@ -74,6 +86,21 @@ After installation, add this step to your workflow.
   run: python tools/check_release.py
 ```
 
+### Verify a delivery
+
+```python
+from boundedartifactmcp import verify_manifest
+import json
+from pathlib import Path
+
+entries = json.loads(Path("examples/manifest.json").read_text(encoding="utf-8"))
+assert verify_manifest("examples", entries)["matches"]
+```
+
+Each entry uses exactly the fields returned by `artifact_digest`. Validate the entire list before opening any artifact. The local JSON file is limited to 64 KiB. Duplicate fields or repeated path strings fail validation. Each mismatched entry gives `path`, `bytes_match` and `sha256_match`. Unavailable files abort the request. Checks are sequential and do not provide a single atomic snapshot.
+
+To expose the third MCP tool, start the server with `--enable-manifest` and call `verify_manifest` with `{"entries":[...]}`. MCP accepts the entries themselves, never a client-supplied manifest filename. The standard server keeps its two original tools.
+
 ## Data contract
 
 | Field | Contract |
@@ -97,12 +124,15 @@ After installation, add this step to your workflow.
 |---|---|
 | `--root DIR` | Required. With no other options the process serves MCP over stdio until the client disconnects. |
 | `--digest PATH` | One-shot local check returning JSON for a relative artifact path. |
+| `--verify-manifest JSON` | Check the local receipt list once. The manifest filename is relative to the working directory. |
+| `--enable-manifest` | Enable the additional stdio tool. Mutually exclusive with both one-shot modes. |
 | `--version` | Show the release version. |
 | `-h, --help` | List options and usage. |
 
 | Exit | Meaning |
 |---|---|
 | `0` | Digest returned, or normal server shutdown. |
+| `1` | One or more artifact receipts disagree. |
 | `2` | Bad arguments, unavailable artifact or invalid root for a CLI call. MCP tool errors travel in the protocol. |
 
 ## Scope and limits

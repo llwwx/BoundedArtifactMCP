@@ -12,6 +12,18 @@
 
 [快速开始](#快速开始) · [集成方式](#集成方式) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [适用范围与限制](#适用范围与限制) · [开发与验证](#开发与验证)
 
+**一分钟核对交付清单，需安装 MCP SDK** · 使用[本地清单](examples/manifest.json)核验 `examples/a.txt` 中的三个字节 `abc`。
+
+```bash
+python boundedartifactmcp.py --root examples --verify-manifest examples/manifest.json
+```
+
+```text
+{"checked": 1, "matches": true, "mismatches": []}
+```
+
+每次检查 1 至 16 个普通文件，每个文件不超过 8 MiB。预期摘要应来自可信来源。
+
 ## 为什么使用 BoundedArtifactMCP
 
 智能体需要确认 `a.txt` 的三个字节是否与预期一致。客户端可以请求摘要，也可以提供预期摘要并取得比对结果。响应里不包含文件内容。
@@ -74,6 +86,21 @@ assert result["sha256"] == sha256(b"abc").hexdigest()
   run: python tools/check_release.py
 ```
 
+### 检查一批交付文件
+
+```python
+from boundedartifactmcp import verify_manifest
+import json
+from pathlib import Path
+
+entries = json.loads(Path("examples/manifest.json").read_text(encoding="utf-8"))
+assert verify_manifest("examples", entries)["matches"]
+```
+
+每项字段须与 `artifact_digest` 的返回值完全一致。工具会先验证整份清单，再读取文件。本地 JSON 上限为 64 KiB，拒绝重复字段与重复路径字符串。每个不匹配项会给出 `path`、`bytes_match` 和 `sha256_match`。文件不可用时终止本次检查。各项依次核验，无法保证它们来自同一时刻的原子快照。
+
+若需要第三个 MCP 工具，请加 `--enable-manifest` 启动服务，并用 `{"entries":[...]}` 调用 `verify_manifest`。客户端直接提供清单内容，不能指定服务端的清单文件路径。默认服务仍保留原来的两个工具。
+
 ## 输入与输出
 
 | 字段 | 约束与含义 |
@@ -97,12 +124,15 @@ assert result["sha256"] == sha256(b"abc").hexdigest()
 |---|---|
 | `--root DIR` | 必选。单独提供时启动 MCP 标准输入输出服务，直到客户端断开。 |
 | `--digest PATH` | 一次性检查相对路径，输出 JSON。 |
+| `--verify-manifest JSON` | 一次性核验本地清单，清单路径相对当前工作目录。 |
+| `--enable-manifest` | 启用第三个 stdio 工具，与两种一次性检查模式互斥。 |
 | `--version` | 显示版本号。 |
 | `-h, --help` | 查看参数和用法。 |
 
 | 退出码 | 含义 |
 |---|---|
 | `0` | 已返回摘要或服务正常结束。 |
+| `1` | 至少一个文件与清单不符。 |
 | `2` | 命令参数无效、制品不可用或根目录有误。MCP 工具错误通过协议返回。 |
 
 ## 适用范围与限制
